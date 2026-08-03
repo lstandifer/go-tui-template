@@ -1,0 +1,28 @@
+# Example configuration for go-template.
+#
+# Copy this to one of the locations the app searches and edit as needed:
+#
+#   ./config.yaml                              (project-local, gitignored)
+#   $HOME/.config/go-template/config.yaml      (per-user fallback)
+#
+# Or point at any file explicitly with --config /path/to/config.yaml
+#
+# Every key can also be set via environment variable using the APP_ prefix,
+# with dots becoming underscores:
+#
+#   log_level  ->  APP_LOG_LEVEL
+#   ui.theme   ->  APP_UI_THEME
+#   ui.mouse   ->  APP_UI_MOUSE
+#
+# Precedence, highest first: flags > environment > this file > built-in defaults.
+
+# Verbosity of application logging. One of: debug, info, warn, error.
+log_level: info
+
+ui:
+  # Colour scheme for the TUI. One of: dark, light.
+  theme: dark
+
+  # Enable mouse reporting so tabs and other zones become clickable.
+  # Turn this off if you need your terminal's native text selection.
+  mouse: true

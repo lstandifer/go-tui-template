@@ -1,0 +1,31 @@
+# Normalise line endings so the repo stays consistent across platforms.
+# Without this, cloning on Windows can rewrite files to CRLF and break tools
+# that require LF — notably Makefiles and shell scripts.
+
+# Let Git decide what is text and normalise it to LF in the repository.
+* text=auto eol=lf
+
+# Files that must keep LF even in the working tree.
+*.sh      text eol=lf
+*.go      text eol=lf
+Makefile  text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Never touch binaries.
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.gz  binary
+*.zip binary
+*.pdf binary
+*.exe binary
+
+# Generated / vendored files are excluded from language stats and diffs.
+go.sum linguist-generated=true

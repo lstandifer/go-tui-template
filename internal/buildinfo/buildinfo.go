@@ -1,0 +1,61 @@
+// Package buildinfo exposes version metadata for the binary.
+//
+// Values are injected at link time via -ldflags (see the Makefile). When the
+// binary is built without them — `go run`, `go install`, `go test` — the
+// fallbacks are backfilled from the Go module's embedded VCS stamps.
+package buildinfo
+
+import (
+	"fmt"
+	"runtime"
+	"runtime/debug"
+)
+
+// Injected via -ldflags "-X github.com/lesliestandifer/go-template/internal/buildinfo.Version=..."
+var (
+	Version = "dev"
+	Commit  = "none"
+	Date    = "unknown"
+)
+
+func init() {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return
+	}
+
+	// Go stamps the VCS state into the build info for binaries built from a
+	// clean checkout, which covers `go install` where ldflags aren't set.
+	for _, s := range info.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			if Commit == "none" && s.Value != "" {
+				Commit = s.Value
+			}
+		case "vcs.time":
+			if Date == "unknown" && s.Value != "" {
+				Date = s.Value
+			}
+		}
+	}
+
+	if Version == "dev" && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		Version = info.Main.Version
+	}
+}
+
+// Short returns just the version string.
+func Short() string { return Version }
+
+// String returns a multi-line human-readable build summary.
+func String() string {
+	commit := Commit
+	if len(commit) > 12 {
+		commit = commit[:12]
+	}
+
+	return fmt.Sprintf(
+		"version:  %s\ncommit:   %s\nbuilt:    %s\ngo:       %s\nplatform: %s/%s",
+		Version, commit, Date, runtime.Version(), runtime.GOOS, runtime.GOARCH,
+	)
+}

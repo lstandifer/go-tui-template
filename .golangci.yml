@@ -1,0 +1,65 @@
+# golangci-lint configuration.
+#
+# Deliberately close to the defaults plus a handful of linters that catch real
+# bugs rather than style opinions. Run with: golangci-lint run ./...
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    # Correctness
+    - bodyclose      # HTTP response bodies must be closed
+    - errorlint      # use errors.Is/As instead of == and type assertions
+    - nilerr         # returning nil when err is non-nil
+    - rowserrcheck   # sql.Rows.Err must be checked
+    - contextcheck   # context is passed through correctly
+
+    # Clarity
+    - revive         # broad style/correctness linter, replaces golint
+    - misspell
+    - unconvert      # unnecessary type conversions
+    - wastedassign
+    - godot          # comments end in a period
+
+    # Security
+    - gosec
+
+  settings:
+    revive:
+      rules:
+        - name: exported
+          # Exported identifiers in internal/ don't need doc comments as
+          # strictly as a public library would, but the ones that have them
+          # should be well-formed.
+          arguments: [checkPrivateReceivers]
+
+    gosec:
+      excludes:
+        # File permissions are handled explicitly where it matters.
+        - G306
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+
+  settings:
+    goimports:
+      # Group this module's imports separately from third-party ones.
+      local-prefixes:
+        - github.com/lesliestandifer/go-template
+
+issues:
+  # Show every issue rather than the default 3-per-linter sample.
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+  exclusions:
+    rules:
+      # Tests get more latitude.
+      - path: _test\.go
+        linters:
+          - gosec
+          - godot
