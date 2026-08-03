@@ -4,7 +4,9 @@
 # PowerShell, run the underlying `go` commands directly — see the README.
 
 BINARY  := go-template
-PKG     := ./cmd/$(BINARY)
+# The main package lives at the module root (cobra-cli layout); commands live
+# in ./cmd as package cmd.
+PKG     := .
 MODULE  := $(shell go list -m)
 BIN_DIR := bin
 

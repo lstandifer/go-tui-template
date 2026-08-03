@@ -1,4 +1,4 @@
-package cli
+package cmd
 
 import (
 	"bytes"
@@ -7,20 +7,43 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/spf13/pflag"
 )
+
+// The cobra-cli layout keeps the command tree in package-level variables, so
+// state survives between executions: a flag set by one test would still read as
+// "changed" in the next, and the resolved config would linger. Tests here must
+// therefore reset that state and must not run in parallel.
+func reset() {
+	cfgFile, cfg, cfgPath, v = "", nil, "", nil
+
+	resetFlags := func(fs *pflag.FlagSet) {
+		fs.VisitAll(func(f *pflag.Flag) {
+			f.Changed = false
+			_ = f.Value.Set(f.DefValue)
+		})
+	}
+
+	resetFlags(rootCmd.PersistentFlags())
+	resetFlags(rootCmd.Flags())
+	for _, c := range rootCmd.Commands() {
+		resetFlags(c.Flags())
+	}
+}
 
 // execute runs the command tree with args and returns its combined output.
 func execute(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 
+	reset()
+
 	var out bytes.Buffer
+	rootCmd.SetArgs(args)
+	rootCmd.SetOut(&out)
+	rootCmd.SetErr(&out)
 
-	root := NewRootCmd()
-	root.SetArgs(args)
-	root.SetOut(&out)
-	root.SetErr(&out)
-
-	err := root.ExecuteContext(context.Background())
+	err := rootCmd.ExecuteContext(context.Background())
 	return out.String(), err
 }
 
@@ -81,6 +104,23 @@ func TestFlagsOutrankFile(t *testing.T) {
 	}
 	if !strings.Contains(out, "log_level:   warn") {
 		t.Errorf("unset flag's default shadowed the config file:\n%s", out)
+	}
+}
+
+// TestStateDoesNotLeakBetweenRuns guards the reset helper itself. Without it,
+// this would read the theme set by the previous test.
+func TestStateDoesNotLeakBetweenRuns(t *testing.T) {
+	if _, err := execute(t, "config", "--theme", "light"); err != nil {
+		t.Fatalf("first run: %v", err)
+	}
+
+	out, err := execute(t, "config")
+	if err != nil {
+		t.Fatalf("second run: %v", err)
+	}
+
+	if !strings.Contains(out, "ui.theme:    dark") {
+		t.Errorf("flag from the previous run leaked into this one:\n%s", out)
 	}
 }
 
