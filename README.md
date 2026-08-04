@@ -71,7 +71,7 @@ under `$XDG_CONFIG_HOME`, and the `GO_TEMPLATE_` environment prefix, while the
 Makefile derives the binary name from the module path.
 
 Prefer the standard Go tooling? [`gonew`](https://pkg.go.dev/golang.org/x/tools/cmd/gonew)
-handles the module path on its own — `gonew github.com/lesliestandifer/go-template github.com/you/my-app`
+handles the module path on its own — `gonew github.com/lstandifer/go-template github.com/you/my-app`
 — but it only touches `.go` files and `go.mod`, so you would still edit
 `AppName` in `internal/buildinfo`, the README, and `.golangci.yml` by hand.
 <!-- template-bootstrap:end -->
