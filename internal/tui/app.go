@@ -29,11 +29,16 @@ type tab int
 
 const (
 	tabHome tab = iota
+	tabCharts
 	tabConfig
 	tabAbout
 )
 
-var tabNames = [...]string{"Home", "Config", "About"}
+var tabNames = [...]string{"Home", "Charts", "Config", "About"}
+
+// panelChrome is the width the content panel spends on its own border and
+// padding: 2 border columns plus 4 padding columns.
+const panelChrome = 6
 
 // zoneID is the bubblezone marker id for this tab's clickable region.
 func (t tab) zoneID() string { return fmt.Sprintf("tab-%d", int(t)) }
@@ -47,9 +52,10 @@ type Model struct {
 	theme      theme.Theme
 	keys       KeyMap
 
-	help  help.Model
-	spin  spinner.Model
-	input textinput.Model
+	help   help.Model
+	spin   spinner.Model
+	input  textinput.Model
+	charts chartPanel
 
 	active tab
 	width  int
@@ -74,12 +80,13 @@ func New(cfg *config.Config, configFile string) Model {
 		help:       help.New(),
 		spin:       spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(th.Accent)),
 		input:      in,
+		charts:     newChartPanel(th),
 	}
 }
 
 // Init implements tea.Model.
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(m.spin.Tick, m.input.Focus())
+	return tea.Batch(m.spin.Tick, m.input.Focus(), chartTick())
 }
 
 // Update implements tea.Model.
@@ -90,6 +97,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.help.SetWidth(msg.Width)
+		m.charts.resize(m.chartWidth())
+
+	case tea.ColorProfileMsg:
+		// ntcharts draws through lipgloss v1, which does its own terminal
+		// detection; hand it the profile Bubble Tea just negotiated.
+		syncLegacyColorProfile(msg.Profile)
+
+	case chartTickMsg:
+		m.charts.advance()
+		cmds = append(cmds, chartTick())
 
 	case tea.KeyPressMsg:
 		if quit, cmd := m.handleKey(msg); quit {
@@ -218,6 +235,9 @@ func (m Model) renderContent() string {
 		b.WriteString("\n\n")
 		b.WriteString(m.theme.Subtle.Render("Click a tab above — mouse zones are resolved by bubblezone."))
 
+	case tabCharts:
+		b.WriteString(m.charts.view(m.theme))
+
 	case tabConfig:
 		file := m.configFile
 		if file == "" {
@@ -245,11 +265,19 @@ func (m Model) field(k, v string) string {
 // panelWidth sizes the content panel to the terminal, accounting for the
 // panel's own border and padding, with a floor for very narrow terminals.
 func (m Model) panelWidth() int {
-	const chrome = 6 // 2 border columns + 4 padding columns
-
-	w := m.width - chrome
+	w := m.width - panelChrome
 	if w < 20 {
 		return 20
 	}
 	return w
+}
+
+// chartWidth is the drawable width inside the content panel.
+//
+// Charts are fixed-size canvases that cannot reflow, so anything wider than the
+// panel wraps and corrupts the drawing. lipgloss sizes a box's border and
+// padding inside the width given to Style.Width, so the same chrome that
+// panelWidth budgets for has to come off again to reach the content area.
+func (m Model) chartWidth() int {
+	return m.panelWidth() - panelChrome
 }

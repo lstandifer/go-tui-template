@@ -16,6 +16,7 @@ in prose.
 | [Bubbles](https://github.com/charmbracelet/bubbles) | v2.1.1 | Prebuilt components — spinner, text input, help |
 | [Lip Gloss](https://github.com/charmbracelet/lipgloss) | v2.0.5 | Styling and layout |
 | [BubbleZone](https://github.com/lrstanley/bubblezone) | v2.0.0 | Mouse hit-testing, so rendered regions become clickable |
+| [ntcharts](https://github.com/NimbleMarkets/ntcharts) | v0.5.1 | Terminal charts — sparkline and bar chart on the Charts tab |
 | [Fang](https://github.com/charmbracelet/fang) | v2.0.1 | Styled help and errors, completions, man pages |
 | [Cobra](https://github.com/spf13/cobra) | v1.10.2 | Command and flag definitions |
 | [Viper](https://github.com/spf13/viper) | v1.21.0 | Configuration from file, environment, and flags |
@@ -32,9 +33,14 @@ first:
 - Key messages are `tea.KeyPressMsg` (with a `Code` and modifier bits), not
   `tea.KeyMsg` carrying a string.
 
-The v1 and v2 lines cannot be mixed: `bubbles` v1 implements v1's `tea.Model`
-interface, so it will not compile against `bubbletea/v2`. If you pull in a
-third-party bubble, check which line it targets.
+A v1 component cannot be *plugged into* a v2 program: `bubbles` v1 implements
+v1's `tea.Model`, so it will not satisfy `bubbletea/v2`'s interface. If you pull
+in a third-party bubble, check which line it targets.
+
+That is not the same as the two lines being unable to coexist. Their module
+paths differ (`github.com/charmbracelet/bubbletea` vs `charm.land/bubbletea/v2`),
+so both can be in one binary — which is how the Charts tab works, since ntcharts
+still targets v1. See [Using a v1 component](#using-a-v1-component-ntcharts).
 
 ## Getting started
 
@@ -82,6 +88,11 @@ help, `q` quits, and `esc` unfocuses the text input. While the input has focus
 it swallows printable keys, so `q` types a `q` instead of quitting — only
 `ctrl+c` always exits.
 
+The **Charts** tab renders a sparkline fed from a synthetic series, plus a static
+bar chart. The data is a deterministic function of the sample index rather than
+anything real — replace `sample` and `barData` in `internal/tui/chart.go` with
+your own source.
+
 ## Project layout
 
 This is the **cobra-cli layout**, so `cobra-cli add <name>` works directly
@@ -98,6 +109,7 @@ against it — see [Adding a command](#adding-a-command).
 │   ├── buildinfo/            Version metadata, injected via -ldflags
 │   ├── config/               Viper setup, defaults, and validation
 │   └── tui/                  Bubble Tea model, keymap, and rendering
+│       ├── chart.go          ntcharts widgets, and the v1/v2 seam they need
 │       └── theme/            Every Lip Gloss style, in one place
 ├── configs/
 │   └── config.example.yaml   Documented template for a real config file
@@ -186,6 +198,7 @@ Use the generator — this layout is built to match it:
 go install github.com/spf13/cobra-cli@latest   # once
 cobra-cli add greet
 ```
+
 
 That writes `cmd/greet.go`, already wired into `rootCmd` via its own `init()`.
 Replace the placeholder `Short`/`Long` text and the `Run` body and you're done.
@@ -295,6 +308,51 @@ is what stops a typo there from silently dropping a flag's completions, so keep
 it passing if you add flags. `TestCompletionValuesMatchValidation` separately
 asserts that every value offered actually survives config validation, so the
 suggestions can't drift away from what the app accepts.
+
+## Using a v1 component (ntcharts)
+
+The Charts tab draws a live sparkline and a bar chart with
+[ntcharts](https://github.com/NimbleMarkets/ntcharts), which is built against
+Bubble Tea v1 and Lip Gloss v1. It's here as a worked example of the situation
+you'll hit whenever the component you want hasn't moved to v2 yet — the useful
+half of the ecosystem still hasn't.
+
+The trick is to **not** treat it as a Bubble Tea model at all. Don't try to
+forward messages to its `Update`; it can't receive them, and there's no adapter
+that would make it. Instead drive it through its imperative API and let it be a
+plain string source. `internal/tui/chart.go` does exactly that:
+
+```go
+p.spark.Push(sample(p.n))  // feed it data
+p.spark.Resize(w, h)       // size it yourself, on WindowSizeMsg
+p.spark.Draw()             // rasterise
+s := p.spark.View()        // a string — embed it wherever you like
+```
+
+Your own model owns the loop, so the only thing you give up is whatever
+interactivity the component's `Update` provided (for ntcharts, mouse zoom and
+scroll, plus its v1 BubbleZone click mapping). Everything it *draws* still works.
+
+Three seams are worth knowing before you do this with another library:
+
+- **Colour profiles are detected twice, independently.** Lip Gloss v1 probes
+  `os.Stdout` through termenv at init; Bubble Tea v2 negotiates with the actual
+  terminal it's driving. When those disagree — output is piped, or the program
+  isn't writing to stdout — v1 concludes there's no colour support and silently
+  renders monochrome inside an otherwise colourful UI. The fix is the
+  `tea.ColorProfileMsg` handler in `Update`, which forwards v2's answer to v1 via
+  `syncLegacyColorProfile`. Note the enums are *not* castable: their ordinals
+  disagree, so a bare conversion maps TrueColor onto Ascii.
+- **Styles don't cross the boundary.** A `lipgloss/v2` `Style` isn't a v1
+  `Style`. `internal/tui/theme` therefore keeps its colours as hex strings —
+  the one form both generations accept — and builds each `Style` on its own side.
+- **Fixed-size canvases don't reflow.** A chart one column wider than its
+  container wraps and shears across two rows rather than overflowing visibly,
+  which is easy to miss. `chartWidth` does that arithmetic and
+  `TestChartsFitInsidePanel` pins it.
+
+If you don't need charts, delete `internal/tui/chart.go`, its test, the
+`tabCharts` entry, and `go mod tidy` — nothing else depends on them.
 
 ## Extending it further
 

@@ -26,6 +26,14 @@ linters:
     # Security
     - gosec
 
+  exclusions:
+    rules:
+      # Tests get more latitude.
+      - path: _test\.go
+        linters:
+          - gosec
+          - godot
+
   settings:
     revive:
       rules:
@@ -55,11 +63,3 @@ issues:
   # Show every issue rather than the default 3-per-linter sample.
   max-issues-per-linter: 0
   max-same-issues: 0
-
-  exclusions:
-    rules:
-      # Tests get more latitude.
-      - path: _test\.go
-        linters:
-          - gosec
-          - godot

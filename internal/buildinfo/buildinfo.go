@@ -11,7 +11,8 @@ import (
 	"runtime/debug"
 )
 
-// Injected via -ldflags "-X github.com/lesliestandifer/go-template/internal/buildinfo.Version=..."
+// Version, Commit, and Date are injected at link time, e.g.
+// -ldflags "-X github.com/lesliestandifer/go-template/internal/buildinfo.Version=1.2.3".
 var (
 	Version = "dev"
 	Commit  = "none"

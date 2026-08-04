@@ -21,19 +21,17 @@ Precedence, highest first: flags, environment (APP_*), config file, defaults.`,
 	Args: cobra.NoArgs,
 
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		out := cmd.OutOrStdout()
-
 		source := cfgPath
 		if source == "" {
 			source = "(none — using defaults)"
 		}
 
-		fmt.Fprintf(out, "config file: %s\n", source)
-		fmt.Fprintf(out, "log_level:   %s\n", cfg.LogLevel)
-		fmt.Fprintf(out, "ui.theme:    %s\n", cfg.UI.Theme)
-		fmt.Fprintf(out, "ui.mouse:    %t\n", cfg.UI.Mouse)
+		_, err := fmt.Fprintf(cmd.OutOrStdout(),
+			"config file: %s\nlog_level:   %s\nui.theme:    %s\nui.mouse:    %t\n",
+			source, cfg.LogLevel, cfg.UI.Theme, cfg.UI.Mouse,
+		)
 
-		return nil
+		return err
 	},
 }
 

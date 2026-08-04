@@ -22,8 +22,8 @@ var versionCmd = &cobra.Command{
 	Args:  cobra.NoArgs,
 
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		fmt.Fprintln(cmd.OutOrStdout(), buildinfo.String())
-		return nil
+		_, err := fmt.Fprintln(cmd.OutOrStdout(), buildinfo.String())
+		return err
 	},
 }
 
