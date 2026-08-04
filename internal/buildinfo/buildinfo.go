@@ -1,8 +1,9 @@
-// Package buildinfo exposes version metadata for the binary.
+// Package buildinfo exposes the binary's identity: its name and its version
+// metadata.
 //
-// Values are injected at link time via -ldflags (see the Makefile). When the
-// binary is built without them — `go run`, `go install`, `go test` — the
-// fallbacks are backfilled from the Go module's embedded VCS stamps.
+// Version values are injected at link time via -ldflags (see the Makefile).
+// When the binary is built without them — `go run`, `go install`, `go test` —
+// the fallbacks are backfilled from the Go module's embedded VCS stamps.
 package buildinfo
 
 import (
@@ -10,6 +11,13 @@ import (
 	"runtime"
 	"runtime/debug"
 )
+
+// AppName is the binary name. It also drives the command name shown in help,
+// the directory searched under the user's config home, and the
+// environment-variable prefix, so renaming the application is a change to this
+// one constant. Keep it equal to the last element of the module path — the
+// Makefile derives the binary name from there, and tools/rename assumes it.
+const AppName = "go-template"
 
 // Version, Commit, and Date are injected at link time, e.g.
 // -ldflags "-X github.com/lesliestandifer/go-template/internal/buildinfo.Version=1.2.3".

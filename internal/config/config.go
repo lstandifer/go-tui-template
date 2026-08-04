@@ -2,7 +2,7 @@
 // precedence) built-in defaults, a config file, environment variables, and
 // command-line flags.
 //
-// Flag binding happens in internal/cli so that this package stays free of any
+// Flag binding happens in package cmd so that this package stays free of any
 // cobra dependency and remains trivially testable.
 package config
 
@@ -12,10 +12,32 @@ import (
 	"strings"
 
 	"github.com/spf13/viper"
+
+	"github.com/lesliestandifer/go-template/internal/buildinfo"
 )
 
-// EnvPrefix namespaces environment variables, e.g. APP_UI_THEME.
-const EnvPrefix = "APP"
+// EnvPrefix namespaces environment variables, e.g. GO_TEMPLATE_UI_THEME. It is
+// derived from the application name so that a renamed fork gets its own
+// namespace instead of colliding on a generic one.
+var EnvPrefix = EnvPrefixFor(buildinfo.AppName)
+
+// EnvPrefixFor returns the environment-variable prefix for an application
+// name: upper-cased, with everything outside A-Z and 0-9 folded to an
+// underscore. "my-app" becomes "MY_APP", giving variables like MY_APP_UI_THEME.
+func EnvPrefixFor(appName string) string {
+	var b strings.Builder
+
+	for _, r := range strings.ToUpper(appName) {
+		switch {
+		case r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		default:
+			b.WriteRune('_')
+		}
+	}
+
+	return b.String()
+}
 
 // Config is the fully resolved application configuration.
 type Config struct {
@@ -71,7 +93,7 @@ func New(appName string) *viper.Viper {
 	v.AddConfigPath(fmt.Sprintf("$XDG_CONFIG_HOME/%s", appName))
 	v.AddConfigPath(fmt.Sprintf("$HOME/.config/%s", appName))
 
-	// APP_UI_THEME -> ui.theme
+	// GO_TEMPLATE_UI_THEME -> ui.theme
 	v.SetEnvPrefix(EnvPrefix)
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()

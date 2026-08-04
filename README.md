@@ -42,37 +42,39 @@ paths differ (`github.com/charmbracelet/bubbletea` vs `charm.land/bubbletea/v2`)
 so both can be in one binary — which is how the Charts tab works, since ntcharts
 still targets v1. See [Using a v1 component](#using-a-v1-component-ntcharts).
 
+<!-- template-bootstrap:start -->
 ## Getting started
 
+Press **Use this template** on GitHub — or clone and re-init — then run the
+bootstrap tool once:
+
 ```bash
-# 1. Clone and rename
-git clone https://github.com/lesliestandifer/go-template.git my-app
-cd my-app
-rm -rf .git && git init
-
-# 2. Point the module at your own path (this rewrites every internal import)
-go mod edit -module github.com/you/my-app
-grep -rl 'github.com/lesliestandifer/go-template' --include='*.go' . \
-  | xargs sed -i 's|github.com/lesliestandifer/go-template|github.com/you/my-app|g'
-
-# 3. Verify
+go run ./tools/rename github.com/you/my-app
 go mod tidy && go test ./... && go run .
 ```
 
-On Windows PowerShell, step 2 is:
+It rewrites the module path, the application name, the environment-variable
+prefix and the copyright headers across the whole tree, strips this section out
+of the README, and then deletes itself. It's plain Go with no dependencies, so
+it behaves identically in PowerShell and in bash.
 
-```powershell
-go mod edit -module github.com/you/my-app
-Get-ChildItem -Recurse -Filter *.go |
-  ForEach-Object {
-    (Get-Content $_.FullName) -replace 'github.com/lesliestandifer/go-template','github.com/you/my-app' |
-      Set-Content $_.FullName
-  }
-```
+| Flag | Effect |
+| --- | --- |
+| `-n` | Dry run — list what would change, write nothing |
+| `-author`, `-email` | Copyright holder (defaults to your `git config` identity) |
+| `-keep` | Leave `tools/rename` in place afterwards |
 
-Then update the `BINARY` value in `Makefile` and `AppName` in `cmd/root.go` —
-`AppName` sets both the command name shown in help and the config directory
-searched under `$XDG_CONFIG_HOME`.
+The application name defaults to the last element of the module path; pass a
+second argument to choose a different one. Everything downstream follows from
+it: `buildinfo.AppName` drives the command name in help, the directory searched
+under `$XDG_CONFIG_HOME`, and the `GO_TEMPLATE_` environment prefix, while the
+Makefile derives the binary name from the module path.
+
+Prefer the standard Go tooling? [`gonew`](https://pkg.go.dev/golang.org/x/tools/cmd/gonew)
+handles the module path on its own — `gonew github.com/lesliestandifer/go-template github.com/you/my-app`
+— but it only touches `.go` files and `go.mod`, so you would still edit
+`AppName` in `internal/buildinfo`, the README, and `.golangci.yml` by hand.
+<!-- template-bootstrap:end -->
 
 ## Usage
 
@@ -106,7 +108,7 @@ against it — see [Adding a command](#adding-a-command).
 │   ├── config.go             `config` subcommand
 │   └── version.go            `version` subcommand
 ├── internal/                 Private packages; unimportable from other modules
-│   ├── buildinfo/            Version metadata, injected via -ldflags
+│   ├── buildinfo/            AppName, and version metadata injected via -ldflags
 │   ├── config/               Viper setup, defaults, and validation
 │   └── tui/                  Bubble Tea model, keymap, and rendering
 │       ├── chart.go          ntcharts widgets, and the v1/v2 seam they need
@@ -151,7 +153,8 @@ that this reset actually works — if you add a flag, add it to `reset()` too.
 Values resolve in this order, highest priority first:
 
 1. Command-line flags (`--theme light`)
-2. Environment variables, `APP_` prefixed, dots as underscores (`APP_UI_THEME=light`)
+2. Environment variables, `GO_TEMPLATE_` prefixed, dots as underscores
+   (`GO_TEMPLATE_UI_THEME=light`)
 3. A config file
 4. Built-in defaults
 
@@ -163,6 +166,12 @@ an error.
 
 Copy `configs/config.example.yaml` to get started; note that `config.yaml` is
 gitignored so your local settings never get committed.
+
+Both the search directory and the environment prefix come from
+`buildinfo.AppName` — `config.EnvPrefixFor` upper-cases it and folds anything
+outside `A-Z0-9` to an underscore, so `my-app` yields `MY_APP_UI_THEME`. Keep
+them derived rather than hard-coding a generic prefix like `APP_`, which
+collides the moment two of these tools run on the same machine.
 
 One subtlety worth keeping if you extend the flag set: `bindFlags` in
 `cmd/root.go` binds only flags the user actually **changed**. Binding

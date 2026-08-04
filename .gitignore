@@ -8,11 +8,9 @@
 # Test binaries built by `go test -c`
 *.test
 
-# Output of `go build`
-/go-template
-/go-template.exe
-
-# Local build output directory (see Makefile)
+# Local build output directory (see Makefile). Build with `make build`, or
+# `go build -o bin/ .` — a bare `go build` drops a binary named after the
+# module at the repo root, which nothing here can ignore by pattern.
 /bin/
 /dist/
 

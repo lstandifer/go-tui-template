@@ -7,12 +7,12 @@
 #
 # Or point at any file explicitly with --config /path/to/config.yaml
 #
-# Every key can also be set via environment variable using the APP_ prefix,
-# with dots becoming underscores:
+# Every key can also be set via environment variable using the GO_TEMPLATE_
+# prefix, with dots becoming underscores:
 #
-#   log_level  ->  APP_LOG_LEVEL
-#   ui.theme   ->  APP_UI_THEME
-#   ui.mouse   ->  APP_UI_MOUSE
+#   log_level  ->  GO_TEMPLATE_LOG_LEVEL
+#   ui.theme   ->  GO_TEMPLATE_UI_THEME
+#   ui.mouse   ->  GO_TEMPLATE_UI_MOUSE
 #
 # Precedence, highest first: flags > environment > this file > built-in defaults.
 

@@ -8,16 +8,18 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+
+	"github.com/lesliestandifer/go-template/internal/config"
 )
 
 // configCmd represents the config command.
 var configCmd = &cobra.Command{
 	Use:   "config",
 	Short: "Show the resolved configuration",
-	Long: `Prints the configuration after merging every source, which makes it easy
+	Long: fmt.Sprintf(`Prints the configuration after merging every source, which makes it easy
 to see which value actually won.
 
-Precedence, highest first: flags, environment (APP_*), config file, defaults.`,
+Precedence, highest first: flags, environment (%s_*), config file, defaults.`, config.EnvPrefix),
 	Args: cobra.NoArgs,
 
 	RunE: func(cmd *cobra.Command, _ []string) error {

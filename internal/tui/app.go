@@ -187,7 +187,7 @@ func (m Model) tabAtMouse(msg tea.MouseMsg, fallback tab) tab {
 // View implements tea.Model.
 func (m Model) View() tea.View {
 	body := strings.Join([]string{
-		m.theme.Title.Render("go-template"),
+		m.theme.Title.Render(buildinfo.AppName),
 		"",
 		m.renderTabs(),
 		"",
@@ -201,7 +201,7 @@ func (m Model) View() tea.View {
 	if m.cfg.UI.Mouse {
 		v.MouseMode = tea.MouseModeCellMotion
 	}
-	v.WindowTitle = "go-template"
+	v.WindowTitle = buildinfo.AppName
 
 	return v
 }
@@ -249,7 +249,8 @@ func (m Model) renderContent() string {
 		b.WriteString(m.field("ui.theme", m.cfg.UI.Theme))
 		b.WriteString(m.field("ui.mouse", fmt.Sprintf("%t", m.cfg.UI.Mouse)))
 		b.WriteString("\n")
-		b.WriteString(m.theme.Subtle.Render("Precedence: flags > env (APP_*) > file > defaults."))
+		b.WriteString(m.theme.Subtle.Render(
+			fmt.Sprintf("Precedence: flags > env (%s_*) > file > defaults.", config.EnvPrefix)))
 
 	case tabAbout:
 		b.WriteString(buildinfo.String())

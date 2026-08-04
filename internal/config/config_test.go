@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/lesliestandifer/go-template/internal/buildinfo"
 	"github.com/lesliestandifer/go-template/internal/config"
 )
 
@@ -13,7 +14,7 @@ func TestLoadDefaults(t *testing.T) {
 
 	// Point the search path somewhere with no config file so we exercise the
 	// "defaults only" path.
-	v := config.New("go-template")
+	v := config.New(buildinfo.AppName)
 	v.SetConfigFile("")
 
 	cfg, err := config.Load(v)
@@ -39,7 +40,7 @@ func TestLoadFromFile(t *testing.T) {
 	path := filepath.Join(dir, "config.yaml")
 	writeFile(t, path, "log_level: debug\nui:\n  theme: light\n  mouse: false\n")
 
-	v := config.New("go-template")
+	v := config.New(buildinfo.AppName)
 	v.SetConfigFile(path)
 
 	cfg, err := config.Load(v)
@@ -63,9 +64,9 @@ func TestEnvOverridesFile(t *testing.T) {
 	path := filepath.Join(dir, "config.yaml")
 	writeFile(t, path, "ui:\n  theme: light\n")
 
-	t.Setenv("APP_UI_THEME", "dark")
+	t.Setenv(config.EnvPrefix+"_UI_THEME", "dark")
 
-	v := config.New("go-template")
+	v := config.New(buildinfo.AppName)
 	v.SetConfigFile(path)
 
 	cfg, err := config.Load(v)

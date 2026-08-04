@@ -1,13 +1,16 @@
-# Makefile for go-template.
+# Makefile for this application.
 #
 # Works on Linux, macOS, and Windows (Git Bash / WSL / MSYS2). On plain
 # PowerShell, run the underlying `go` commands directly — see the README.
 
-BINARY  := go-template
 # The main package lives at the module root (cobra-cli layout); commands live
 # in ./cmd as package cmd.
 PKG     := .
 MODULE  := $(shell go list -m)
+# Binary name: the module's last path element, ignoring a /vN major-version
+# suffix. Derived rather than hard-coded so a rename only touches go.mod and
+# buildinfo.AppName — keep those two in agreement.
+BINARY  := $(shell go list -m | sed -E 's#(/v[0-9]+)?$$##; s#.*/##')
 BIN_DIR := bin
 
 # Version metadata, injected into internal/buildinfo at link time.
