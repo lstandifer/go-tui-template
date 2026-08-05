@@ -99,11 +99,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.help.SetWidth(msg.Width)
 		m.charts.resize(m.chartWidth())
 
-	case tea.ColorProfileMsg:
-		// ntcharts draws through lipgloss v1, which does its own terminal
-		// detection; hand it the profile Bubble Tea just negotiated.
-		syncLegacyColorProfile(msg.Profile)
-
 	case chartTickMsg:
 		m.charts.advance()
 		cmds = append(cmds, chartTick())

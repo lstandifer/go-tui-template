@@ -2,11 +2,6 @@
 //
 // Keeping styles out of the models means a model's View method stays about
 // layout, and re-theming the app is a change in exactly one file.
-//
-// Colours are declared as hex strings rather than color.Color values because
-// two different lipgloss generations consume them: the app renders with
-// lipgloss v2, while the ntcharts widgets on the Charts tab render with
-// lipgloss v1. A string is the one form both accept.
 package theme
 
 import (
@@ -29,14 +24,17 @@ type Theme struct {
 	Chart Chart
 }
 
-// Chart holds the colours the ntcharts widgets draw with. They stay as hex
-// strings because ntcharts builds its styles with lipgloss v1, whose Color
-// constructor is string-based and unrelated to the v2 color.Color values in the
-// styles above.
+// Chart holds the styles the ntcharts widgets draw with. ntcharts is on
+// lipgloss v2 as well, so these are ordinary Styles handed straight to the
+// widgets rather than colours the chart code has to rebuild.
+//
+// Only the foreground is set: ntcharts applies a style per cell as it
+// rasterises, so anything geometric — padding, borders, width — would be
+// applied to every rune of the drawing.
 type Chart struct {
-	Accent string
-	Axis   string
-	Series []string
+	Accent lipgloss.Style
+	Axis   lipgloss.Style
+	Series []lipgloss.Style
 }
 
 type palette struct {
@@ -89,9 +87,22 @@ func New(name string) Theme {
 		Value:     lipgloss.NewStyle().Foreground(lipgloss.Color(p.fg)).Bold(true),
 
 		Chart: Chart{
-			Accent: p.accent,
-			Axis:   p.subtle,
-			Series: p.series,
+			Accent: fg(p.accent),
+			Axis:   fg(p.subtle),
+			Series: series(p.series),
 		},
 	}
+}
+
+// fg is a style that only colours the foreground.
+func fg(hex string) lipgloss.Style {
+	return lipgloss.NewStyle().Foreground(lipgloss.Color(hex))
+}
+
+func series(hexes []string) []lipgloss.Style {
+	styles := make([]lipgloss.Style, 0, len(hexes))
+	for _, hex := range hexes {
+		styles = append(styles, fg(hex))
+	}
+	return styles
 }

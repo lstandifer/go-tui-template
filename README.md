@@ -16,7 +16,7 @@ in prose.
 | [Bubbles](https://github.com/charmbracelet/bubbles) | v2.1.1 | Prebuilt components — spinner, text input, help |
 | [Lip Gloss](https://github.com/charmbracelet/lipgloss) | v2.0.5 | Styling and layout |
 | [BubbleZone](https://github.com/lrstanley/bubblezone) | v2.0.0 | Mouse hit-testing, so rendered regions become clickable |
-| [ntcharts](https://github.com/NimbleMarkets/ntcharts) | v0.5.1 | Terminal charts — sparkline and bar chart on the Charts tab |
+| [ntcharts](https://github.com/NimbleMarkets/ntcharts) | v2.2.0 | Terminal charts — sparkline and bar chart on the Charts tab |
 | [Fang](https://github.com/charmbracelet/fang) | v2.0.1 | Styled help and errors, completions, man pages |
 | [Cobra](https://github.com/spf13/cobra) | v1.10.2 | Command and flag definitions |
 | [Viper](https://github.com/spf13/viper) | v1.21.0 | Configuration from file, environment, and flags |
@@ -39,8 +39,10 @@ in a third-party bubble, check which line it targets.
 
 That is not the same as the two lines being unable to coexist. Their module
 paths differ (`github.com/charmbracelet/bubbletea` vs `charm.land/bubbletea/v2`),
-so both can be in one binary — which is how the Charts tab works, since ntcharts
-still targets v1. See [Using a v1 component](#using-a-v1-component-ntcharts).
+so both can be in one binary — a v1 component can be driven imperatively and
+embedded as a plain string. Every dependency here is on v2, so nothing in the
+template needs that; see [Embedding a chart](#embedding-a-chart-ntcharts) for
+the imperative pattern, which is what you would reach for either way.
 
 <!-- template-bootstrap:start -->
 ## Getting started
@@ -111,7 +113,7 @@ against it — see [Adding a command](#adding-a-command).
 │   ├── buildinfo/            AppName, and version metadata injected via -ldflags
 │   ├── config/               Viper setup, defaults, and validation
 │   └── tui/                  Bubble Tea model, keymap, and rendering
-│       ├── chart.go          ntcharts widgets, and the v1/v2 seam they need
+│       ├── chart.go          ntcharts widgets and the synthetic data feed
 │       └── theme/            Every Lip Gloss style, in one place
 ├── configs/
 │   └── config.example.yaml   Documented template for a real config file
@@ -318,18 +320,17 @@ it passing if you add flags. `TestCompletionValuesMatchValidation` separately
 asserts that every value offered actually survives config validation, so the
 suggestions can't drift away from what the app accepts.
 
-## Using a v1 component (ntcharts)
+## Embedding a chart (ntcharts)
 
 The Charts tab draws a live sparkline and a bar chart with
-[ntcharts](https://github.com/NimbleMarkets/ntcharts), which is built against
-Bubble Tea v1 and Lip Gloss v1. It's here as a worked example of the situation
-you'll hit whenever the component you want hasn't moved to v2 yet — the useful
-half of the ecosystem still hasn't.
+[ntcharts](https://github.com/NimbleMarkets/ntcharts). It's here as a worked
+example of embedding a third-party component that renders a fixed-size canvas
+rather than reflowing text.
 
-The trick is to **not** treat it as a Bubble Tea model at all. Don't try to
-forward messages to its `Update`; it can't receive them, and there's no adapter
-that would make it. Instead drive it through its imperative API and let it be a
-plain string source. `internal/tui/chart.go` does exactly that:
+The widgets are *not* treated as nested Bubble Tea models. They're driven
+through their imperative API and used as plain string sources, which is the
+right shape whenever your own model owns the data feed and the sizing.
+`internal/tui/chart.go` does exactly that:
 
 ```go
 p.spark.Push(sample(p.n))  // feed it data
@@ -338,27 +339,23 @@ p.spark.Draw()             // rasterise
 s := p.spark.View()        // a string — embed it wherever you like
 ```
 
-Your own model owns the loop, so the only thing you give up is whatever
-interactivity the component's `Update` provided (for ntcharts, mouse zoom and
-scroll, plus its v1 BubbleZone click mapping). Everything it *draws* still works.
+Because the loop is yours, the only thing given up is whatever interactivity the
+component's `Update` provided — for ntcharts, mouse zoom and scroll, plus its
+BubbleZone click mapping. Everything it *draws* still works. If you want that
+interactivity back, ntcharts is on Bubble Tea v2, so its `Update` can be fed
+from yours like any other bubble.
 
-Three seams are worth knowing before you do this with another library:
+Two things are worth knowing before you do this with another library:
 
-- **Colour profiles are detected twice, independently.** Lip Gloss v1 probes
-  `os.Stdout` through termenv at init; Bubble Tea v2 negotiates with the actual
-  terminal it's driving. When those disagree — output is piped, or the program
-  isn't writing to stdout — v1 concludes there's no colour support and silently
-  renders monochrome inside an otherwise colourful UI. The fix is the
-  `tea.ColorProfileMsg` handler in `Update`, which forwards v2's answer to v1 via
-  `syncLegacyColorProfile`. Note the enums are *not* castable: their ordinals
-  disagree, so a bare conversion maps TrueColor onto Ascii.
-- **Styles don't cross the boundary.** A `lipgloss/v2` `Style` isn't a v1
-  `Style`. `internal/tui/theme` therefore keeps its colours as hex strings —
-  the one form both generations accept — and builds each `Style` on its own side.
 - **Fixed-size canvases don't reflow.** A chart one column wider than its
   container wraps and shears across two rows rather than overflowing visibly,
   which is easy to miss. `chartWidth` does that arithmetic and
   `TestChartsFitInsidePanel` pins it.
+- **Canvas output is styled per cell.** ntcharts applies a style to each rune as
+  it rasterises, so a bar label reaches the screen as four separately-escaped
+  characters, not a contiguous `"read"`. Assert on `ansi.Strip(output)` in tests,
+  and keep chart styles to colour alone — padding or a border on a chart style
+  would be applied to every rune of the drawing.
 
 If you don't need charts, delete `internal/tui/chart.go`, its test, the
 `tabCharts` entry, and `go mod tidy` — nothing else depends on them.

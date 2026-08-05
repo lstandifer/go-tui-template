@@ -1,17 +1,10 @@
 package tui
 
-// ntcharts is built against Bubble Tea v1 and lipgloss v1; the rest of this
-// template is on v2. Both generations coexist in one binary because their
-// module paths differ, but three seams need care and are handled here:
-//
-//   - The chart models' own Init/Update/View methods speak v1 messages, so they
-//     cannot be driven from this app's Update. Everything below uses their
-//     imperative API instead (Push, Resize, Draw, View), which is generation-
-//     agnostic and is the supported way to drive a chart you own the loop for.
-//   - Chart styles are lipgloss v1 values, built from the theme's hex strings
-//     rather than shared with the v2 styles directly.
-//   - ntcharts' bubblezone support is v1 too, so charts are not click-mapped
-//     the way the tab bar is. Mouse interaction stops at the tab strip.
+// The chart widgets are driven through their imperative API (Push, Resize,
+// Draw, View) rather than as nested Bubble Tea models: this panel owns the
+// data feed and the sizing, so there is nothing left for their Update to
+// decide. Handing them messages would only add ntcharts' own mouse zoom and
+// scroll handling, which this panel does not use.
 
 import (
 	"math"
@@ -19,11 +12,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/NimbleMarkets/ntcharts/barchart"
-	"github.com/NimbleMarkets/ntcharts/sparkline"
-	"github.com/charmbracelet/colorprofile"
-	lgv1 "github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"github.com/NimbleMarkets/ntcharts/v2/barchart"
+	"github.com/NimbleMarkets/ntcharts/v2/sparkline"
 
 	"github.com/lesliestandifer/go-template/internal/tui/theme"
 )
@@ -43,44 +33,12 @@ func chartTick() tea.Cmd {
 	return tea.Tick(chartInterval, func(t time.Time) tea.Msg { return chartTickMsg(t) })
 }
 
-// syncLegacyColorProfile points lipgloss v1 at the colour profile Bubble Tea v2
-// negotiated with the terminal.
-//
-// The two libraries detect independently: lipgloss v1 probes os.Stdout through
-// termenv, which reports no colour support whenever stdout is not the terminal
-// Bubble Tea is actually driving — a pipe, a test harness, or any program using
-// a custom output. Without this the charts would silently render as monochrome
-// runes while the rest of the UI is in full colour.
-//
-// lipgloss v1's profile is process-global, so this is a process-wide setting
-// rather than per-model state.
-func syncLegacyColorProfile(p colorprofile.Profile) {
-	lgv1.SetColorProfile(legacyProfile(p))
-}
-
-// legacyProfile maps a colorprofile.Profile onto its termenv equivalent. The
-// two enums cover the same ground but neither their names nor their ordinals
-// line up, so the mapping is written out rather than cast.
-func legacyProfile(p colorprofile.Profile) termenv.Profile {
-	switch p {
-	case colorprofile.TrueColor:
-		return termenv.TrueColor
-	case colorprofile.ANSI256:
-		return termenv.ANSI256
-	case colorprofile.ANSI:
-		return termenv.ANSI
-	default: // Unknown, NoTTY, ASCII
-		return termenv.Ascii
-	}
-}
-
 // chartPanel renders the Charts tab: a sparkline fed live from a synthetic
 // series, above a static bar chart.
 type chartPanel struct {
 	spark sparkline.Model
 	bars  barchart.Model
 
-	axis  lgv1.Style
 	n     int // samples pushed so far; also the x of the next sample
 	width int
 }
@@ -88,19 +46,20 @@ type chartPanel struct {
 func newChartPanel(th theme.Theme) chartPanel {
 	p := chartPanel{
 		spark: sparkline.New(minChartWidth, chartHeight,
-			sparkline.WithStyle(lgv1.NewStyle().Foreground(lgv1.Color(th.Chart.Accent))),
+			sparkline.WithStyle(th.Chart.Accent),
 			// The feed is bounded, so pinning the max keeps the waveform's
 			// vertical scale steady instead of rescaling on every new peak.
 			sparkline.WithMaxValue(sampleMax),
 			sparkline.WithNoAutoMaxValue(),
 		),
-		bars:  barchart.New(minChartWidth, chartHeight),
-		axis:  lgv1.NewStyle().Foreground(lgv1.Color(th.Chart.Axis)),
+		bars: barchart.New(minChartWidth, chartHeight,
+			// Axis and label styles; the bars themselves are styled per value
+			// in barData.
+			barchart.WithStyles(th.Chart.Axis, th.Chart.Axis),
+		),
 		width: minChartWidth,
 	}
 
-	p.bars.AxisStyle = p.axis
-	p.bars.LabelStyle = p.axis
 	p.bars.PushAll(barData(th))
 
 	p.fill(minChartWidth)
@@ -132,14 +91,12 @@ func barData(th theme.Theme) []barchart.BarData {
 
 	data := make([]barchart.BarData, 0, len(bars))
 	for i, b := range bars {
-		hex := th.Chart.Series[i%len(th.Chart.Series)]
-
 		data = append(data, barchart.BarData{
 			Label: b.label,
 			Values: []barchart.BarValue{{
 				Name:  b.label,
 				Value: b.value,
-				Style: lgv1.NewStyle().Foreground(lgv1.Color(hex)),
+				Style: th.Chart.Series[i%len(th.Chart.Series)],
 			}},
 		})
 	}

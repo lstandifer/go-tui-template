@@ -4,69 +4,35 @@ import (
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/colorprofile"
-	lgv1 "github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/lesliestandifer/go-template/internal/tui/theme"
 )
 
-func TestLegacyProfileMapping(t *testing.T) {
-	// The two enums disagree on both names and ordinals, so an accidental cast
-	// would map TrueColor onto Ascii. Pin every case.
-	cases := []struct {
-		in   colorprofile.Profile
-		want termenv.Profile
-	}{
-		{colorprofile.TrueColor, termenv.TrueColor},
-		{colorprofile.ANSI256, termenv.ANSI256},
-		{colorprofile.ANSI, termenv.ANSI},
-		{colorprofile.ASCII, termenv.Ascii},
-		{colorprofile.NoTTY, termenv.Ascii},
-		{colorprofile.Unknown, termenv.Ascii},
-	}
-
-	for _, c := range cases {
-		if got := legacyProfile(c.in); got != c.want {
-			t.Errorf("legacyProfile(%v) = %v, want %v", c.in, got, c.want)
-		}
-	}
-}
-
-// TestColorProfileMsgColoursCharts is the regression test for the seam between
-// the two lipgloss generations: lipgloss v1 detects a non-TTY under `go test`
-// and drops colour, so without the ColorProfileMsg handler the charts render
-// monochrome inside an otherwise colourful UI.
-func TestColorProfileMsgColoursCharts(t *testing.T) {
-	// lipgloss v1's profile is process-global; restore it so test order can't
-	// leak this setting into the other tests.
-	t.Cleanup(func() { lgv1.SetColorProfile(termenv.Ascii) })
-
-	// Inspect the sparkline's own output rather than the composite view: the
-	// captions around it are rendered by lipgloss v2, which has a separate
-	// profile and colours them either way.
+// TestChartsDrawInThemeColours pins the theme-to-widget wiring. The styles are
+// passed to ntcharts at construction and never referenced again, so dropping
+// one leaves the chart drawing perfectly well — just monochrome inside an
+// otherwise colourful UI, which no other test would notice.
+//
+// lipgloss v2 always emits the style's own colour; downsampling to what the
+// terminal supports happens in Bubble Tea's writer, not here. So the expected
+// sequence is truecolor regardless of the environment the test runs in.
+func TestChartsDrawInThemeColours(t *testing.T) {
 	th := theme.New("dark")
-	sparkOutput := func(p *chartPanel) string {
-		p.view(th)
-		return p.spark.View()
-	}
-
-	lgv1.SetColorProfile(termenv.Ascii)
 	p := newChartPanel(th)
+	p.view(th)
 
-	if got := sparkOutput(&p); strings.Contains(got, "\x1b[") {
-		t.Fatalf("sparkline emitted ANSI under the Ascii profile: %q", got)
-	}
-
-	m := testModel()
-	if _, cmd := m.Update(tea.ColorProfileMsg{Profile: colorprofile.TrueColor}); cmd != nil {
-		_ = cmd()
-	}
-
-	if got := sparkOutput(&p); !strings.Contains(got, "\x1b[38;2;") {
-		t.Errorf("sparkline did not emit truecolor after a TrueColor ColorProfileMsg: %q", got)
+	for _, c := range []struct {
+		name string
+		got  string
+	}{
+		{"sparkline", p.spark.View()},
+		{"bar chart", p.bars.View()},
+	} {
+		if !strings.Contains(c.got, "\x1b[38;2;") {
+			t.Errorf("%s drew without a foreground colour: %q", c.name, c.got)
+		}
 	}
 }
 
@@ -75,7 +41,10 @@ func TestChartPanelViewDrawsBothCharts(t *testing.T) {
 	p := newChartPanel(th)
 	p.resize(60)
 
-	got := p.view(th)
+	// ntcharts styles the canvas one cell at a time, so a bar label arrives as
+	// four separately-escaped runes rather than a contiguous "read". Strip the
+	// escapes before matching on text.
+	got := ansi.Strip(p.view(th))
 
 	for _, want := range []string{"throughput", "operations by kind"} {
 		if !strings.Contains(got, want) {
