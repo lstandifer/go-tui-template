@@ -13,10 +13,10 @@ import (
 
 	"github.com/spf13/viper"
 
-	"github.com/lesliestandifer/go-template/internal/buildinfo"
+	"github.com/lstandifer/go-tui-template/internal/buildinfo"
 )
 
-// EnvPrefix namespaces environment variables, e.g. GO_TEMPLATE_UI_THEME. It is
+// EnvPrefix namespaces environment variables, e.g. GO_TUI_TEMPLATE_UI_THEME. It is
 // derived from the application name so that a renamed fork gets its own
 // namespace instead of colliding on a generic one.
 var EnvPrefix = EnvPrefixFor(buildinfo.AppName)
@@ -93,7 +93,7 @@ func New(appName string) *viper.Viper {
 	v.AddConfigPath(fmt.Sprintf("$XDG_CONFIG_HOME/%s", appName))
 	v.AddConfigPath(fmt.Sprintf("$HOME/.config/%s", appName))
 
-	// GO_TEMPLATE_UI_THEME -> ui.theme
+	// GO_TUI_TEMPLATE_UI_THEME -> ui.theme
 	v.SetEnvPrefix(EnvPrefix)
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()

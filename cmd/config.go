@@ -1,5 +1,5 @@
 /*
-Copyright © 2026 Leslie Standifer lesliestandifer@msn.com
+Copyright © 2026 Leslie Standifer
 built by go
 */
 package cmd
@@ -9,7 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/lesliestandifer/go-template/internal/config"
+	"github.com/lstandifer/go-tui-template/internal/config"
 )
 
 // configCmd represents the config command.

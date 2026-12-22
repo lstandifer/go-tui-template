@@ -1,4 +1,4 @@
-# go-template
+# go-tui-template
 
 A starting point for building terminal applications in Go. Clone it, rename it,
 and start writing features instead of wiring libraries together.
@@ -57,23 +57,23 @@ go mod tidy && go test ./... && go run .
 
 It rewrites the module path, the application name, the environment-variable
 prefix and the copyright headers across the whole tree, strips this section out
-of the README, and then deletes itself. It's plain Go with no dependencies, so
+of the README (and the matching one out of `AGENTS.md`), and then deletes itself. It's plain Go with no dependencies, so
 it behaves identically in PowerShell and in bash.
 
 | Flag | Effect |
 | --- | --- |
 | `-n` | Dry run — list what would change, write nothing |
-| `-author`, `-email` | Copyright holder (defaults to your `git config` identity) |
+| `-author`, `-email` | Copyright holder (defaults to your `git config` user.name; an email is added only with `-email`) |
 | `-keep` | Leave `tools/rename` in place afterwards |
 
 The application name defaults to the last element of the module path; pass a
 second argument to choose a different one. Everything downstream follows from
 it: `buildinfo.AppName` drives the command name in help, the directory searched
-under `$XDG_CONFIG_HOME`, and the `GO_TEMPLATE_` environment prefix, while the
+under `$XDG_CONFIG_HOME`, and the `GO_TUI_TEMPLATE_` environment prefix, while the
 Makefile derives the binary name from the module path.
 
 Prefer the standard Go tooling? [`gonew`](https://pkg.go.dev/golang.org/x/tools/cmd/gonew)
-handles the module path on its own — `gonew github.com/lstandifer/go-template github.com/you/my-app`
+handles the module path on its own — `gonew github.com/lstandifer/go-tui-template github.com/you/my-app`
 — but it only touches `.go` files and `go.mod`, so you would still edit
 `AppName` in `internal/buildinfo`, the README, and `.golangci.yml` by hand.
 <!-- template-bootstrap:end -->
@@ -104,13 +104,13 @@ against it — see [Adding a command](#adding-a-command).
 
 ```
 .
-├── main.go                   Entry point — calls cmd.Execute() and nothing else
+├── main.go                   Entry point — holds main.version (the git tag) and calls cmd.Execute(version)
 ├── cmd/                      Cobra commands, package cmd
 │   ├── root.go               rootCmd, Execute(), and config resolution
 │   ├── config.go             `config` subcommand
 │   └── version.go            `version` subcommand
 ├── internal/                 Private packages; unimportable from other modules
-│   ├── buildinfo/            AppName, and version metadata injected via -ldflags
+│   ├── buildinfo/            AppName, and the build summary for the version main.version carries
 │   ├── config/               Viper setup, defaults, and validation
 │   └── tui/                  Bubble Tea model, keymap, and rendering
 │       ├── chart.go          ntcharts widgets and the synthetic data feed
@@ -119,6 +119,7 @@ against it — see [Adding a command](#adding-a-command).
 │   └── config.example.yaml   Documented template for a real config file
 ├── .github/workflows/        CI: test matrix and lint
 ├── .golangci.yml             Linter configuration
+├── AGENTS.md                 Guidance for coding agents (CLAUDE.md imports it)
 └── Makefile                  Common tasks — run `make help`
 ```
 
@@ -155,13 +156,13 @@ that this reset actually works — if you add a flag, add it to `reset()` too.
 Values resolve in this order, highest priority first:
 
 1. Command-line flags (`--theme light`)
-2. Environment variables, `GO_TEMPLATE_` prefixed, dots as underscores
-   (`GO_TEMPLATE_UI_THEME=light`)
+2. Environment variables, `GO_TUI_TEMPLATE_` prefixed, dots as underscores
+   (`GO_TUI_TEMPLATE_UI_THEME=light`)
 3. A config file
 4. Built-in defaults
 
 The config file is looked up as `config.yaml` in the working directory,
-`$XDG_CONFIG_HOME/go-template/`, then `$HOME/.config/go-template/`. Override it
+`$XDG_CONFIG_HOME/go-tui-template/`, then `$HOME/.config/go-tui-template/`. Override it
 with `--config /path/to/file`. A missing config file is fine — defaults carry
 the app. A *malformed* one, or one you named explicitly that doesn't exist, is
 an error.
@@ -186,20 +187,24 @@ outrank the config file, and file settings would silently stop working.
 make help     # list all targets
 make check    # fmt + vet + test — run before pushing
 make test     # go test -race ./...
-make build    # build into bin/, with version metadata stamped in
+make build    # build into bin/, stamped with the git tag
 make lint     # golangci-lint
 ```
 
-The Makefile targets `git describe` for the version string, so tagged builds
-report their tag and `version` shows commit and build date. Without Make, the
-equivalent build is:
+**The version is the git tag the build is made from.** It is stamped into
+`main.version` at link time and never written by hand: a build on tag `v1.2.3`
+reports `v1.2.3`, a later commit `v1.2.3-4-gabc1234`, and uncommitted changes
+add `-dirty`. Without Make, the equivalent build is:
 
 ```bash
-go build -trimpath -ldflags "-s -w -X <module>/internal/buildinfo.Version=1.0.0" .
+go build -trimpath -ldflags "-s -w -X main.version=$(git describe --tags --always --dirty)" .
 ```
 
-Builds made with a plain `go install` still report a commit, because
-`internal/buildinfo` falls back to the VCS stamps Go embeds automatically.
+`main` passes the version to `buildinfo.Read`, which adds the commit and build
+time from the VCS stamps Go embeds in every binary built from a git checkout,
+so they need no flags. A plain `go install module@v1.2.3` reports `v1.2.3` too:
+Go records the module version, and `Read` falls back to it. Release builds need
+the tags in the checkout (`fetch-depth: 0` in CI), or `git describe` finds none.
 
 ## Adding a command
 
@@ -229,7 +234,7 @@ The resolved configuration is available to any command as the package-level
 Set your name and license for generated headers in `~/.cobra.yaml`:
 
 ```yaml
-author: Your Name your@email.com
+author: Your Name        # a name only: generated headers end up in public source
 license: MIT
 ```
 
@@ -248,20 +253,20 @@ Each subcommand's `--help` prints the instructions for that shell. In short:
 
 ```bash
 # PowerShell — current session
-go-template completion powershell | Out-String | Invoke-Expression
+go-tui-template completion powershell | Out-String | Invoke-Expression
 # ...and to persist, append that same output to your $PROFILE
 
 # bash — current session, then permanently (Linux)
-source <(go-template completion bash)
-go-template completion bash > /etc/bash_completion.d/go-template
+source <(go-tui-template completion bash)
+go-tui-template completion bash > /etc/bash_completion.d/go-tui-template
 
 # zsh — needs compinit enabled once: echo "autoload -U compinit; compinit" >> ~/.zshrc
-source <(go-template completion zsh)
-go-template completion zsh > "${fpath[1]}/_go-template"
+source <(go-tui-template completion zsh)
+go-tui-template completion zsh > "${fpath[1]}/_go-tui-template"
 
 # fish
-go-template completion fish | source
-go-template completion fish > ~/.config/fish/completions/go-template.fish
+go-tui-template completion fish | source
+go-tui-template completion fish > ~/.config/fish/completions/go-tui-template.fish
 ```
 
 Bash additionally needs the `bash-completion` package installed. zsh, bash, and

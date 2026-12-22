@@ -1,18 +1,18 @@
-# Example configuration for go-template.
+# Example configuration for go-tui-template.
 #
 # Copy this to one of the locations the app searches and edit as needed:
 #
 #   ./config.yaml                              (project-local, gitignored)
-#   $HOME/.config/go-template/config.yaml      (per-user fallback)
+#   $HOME/.config/go-tui-template/config.yaml      (per-user fallback)
 #
 # Or point at any file explicitly with --config /path/to/config.yaml
 #
-# Every key can also be set via environment variable using the GO_TEMPLATE_
+# Every key can also be set via environment variable using the GO_TUI_TEMPLATE_
 # prefix, with dots becoming underscores:
 #
-#   log_level  ->  GO_TEMPLATE_LOG_LEVEL
-#   ui.theme   ->  GO_TEMPLATE_UI_THEME
-#   ui.mouse   ->  GO_TEMPLATE_UI_MOUSE
+#   log_level  ->  GO_TUI_TEMPLATE_LOG_LEVEL
+#   ui.theme   ->  GO_TUI_TEMPLATE_UI_THEME
+#   ui.mouse   ->  GO_TUI_TEMPLATE_UI_MOUSE
 #
 # Precedence, highest first: flags > environment > this file > built-in defaults.
 

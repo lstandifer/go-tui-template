@@ -1,13 +1,13 @@
 /*
-Copyright © 2026 Leslie Standifer lesliestandifer@msn.com
+Copyright © 2026 Leslie Standifer
 built by go
 */
 
 // Command rename rebrands this template for a new project. It rewrites the
 // module path, the application name, the environment-variable prefix and the
 // copyright headers across every text file in the repository, strips the
-// bootstrap section out of the README, and then deletes itself so the rename
-// can only happen once.
+// bootstrap section out of README.md and AGENTS.md, and then deletes itself so
+// the rename can only happen once.
 //
 // Usage:
 //
@@ -22,6 +22,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -34,7 +35,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lesliestandifer/go-template/internal/config"
+	"github.com/lstandifer/go-tui-template/internal/config"
 )
 
 // skipDirs are never descended into. VCS metadata, build output and editor
@@ -66,8 +67,11 @@ const modulePlaceholder = "\x00module\x00"
 // copyrightRe matches the copyright line in the generated file headers.
 var copyrightRe = regexp.MustCompile(`(?m)^Copyright © \d{4} .*$`)
 
-// bootstrapRe matches the README section that documents this tool, which stops
-// being true the moment the tool has run.
+// bootstrapDocs are the files whose bootstrap section is stripped. Each
+// documents this tool, which stops being true the moment the tool has run.
+var bootstrapDocs = map[string]bool{"README.md": true, "AGENTS.md": true}
+
+// bootstrapRe matches the section of a bootstrap doc that documents this tool.
 var bootstrapRe = regexp.MustCompile(
 	`(?s)\n*<!-- template-bootstrap:start -->.*?<!-- template-bootstrap:end -->\n*`)
 
@@ -80,7 +84,7 @@ func main() {
 
 func run() error {
 	author := flag.String("author", "", "copyright holder (default: git config user.name)")
-	email := flag.String("email", "", "copyright email (default: git config user.email)")
+	email := flag.String("email", "", "copyright email, if any (not taken from git config: the headers are public)")
 	keep := flag.Bool("keep", false, "keep tools/rename instead of deleting it afterwards")
 	dry := flag.Bool("n", false, "report what would change without writing anything")
 
@@ -213,8 +217,7 @@ func (p plan) walk(root string, dry bool) ([]string, error) {
 			return nil
 		}
 
-		// Paths come from walking the tree this tool was invoked in.
-		data, err := os.ReadFile(path) //nolint:gosec
+		data, err := os.ReadFile(path) //nolint:gosec // G304: the path comes from walking the tree this tool was invoked in
 		if err != nil {
 			return err
 		}
@@ -228,7 +231,7 @@ func (p plan) walk(root string, dry bool) ([]string, error) {
 		}
 
 		next := p.apply(string(data))
-		if filepath.ToSlash(rel) == "README.md" {
+		if bootstrapDocs[filepath.ToSlash(rel)] {
 			next = stripBootstrap(next)
 		}
 
@@ -241,9 +244,8 @@ func (p plan) walk(root string, dry bool) ([]string, error) {
 			return nil
 		}
 
-		// The path came from walking root, and the file is written back with
-		// the mode it already had.
-		return os.WriteFile(path, []byte(next), info.Mode().Perm()) //nolint:gosec
+		// The file is written back with the mode it already had.
+		return os.WriteFile(path, []byte(next), info.Mode().Perm()) //nolint:gosec // the path came from walking root
 	})
 
 	return changed, err
@@ -329,8 +331,7 @@ func moduleRoot() (string, error) {
 
 // readModulePath returns the module path declared in a go.mod file.
 func readModulePath(path string) (string, error) {
-	// The path is derived from moduleRoot, not from user input.
-	data, err := os.ReadFile(path) //nolint:gosec
+	data, err := os.ReadFile(path) //nolint:gosec // G304: the path is derived from moduleRoot, not from user input
 	if err != nil {
 		return "", err
 	}
@@ -369,14 +370,14 @@ func isMajorVersion(s string) bool {
 }
 
 // copyrightLine builds the replacement copyright line, falling back to the
-// local git identity. It returns "" when there is no name to use, which leaves
-// the existing headers alone rather than writing a half-filled one.
+// local git user.name for the author. The email is included only when given
+// with -email, never taken from git config: the headers end up in public
+// source, and an address there is harvested. It returns "" when there is no
+// name to use, which leaves the existing headers alone rather than writing a
+// half-filled one.
 func copyrightLine(author, email string) string {
 	if author == "" {
 		author = gitConfig("user.name")
-	}
-	if email == "" {
-		email = gitConfig("user.email")
 	}
 
 	if author == "" {
@@ -395,7 +396,7 @@ func copyrightLine(author, email string) string {
 // unavailable or the key is unset.
 func gitConfig(key string) string {
 	// The key is a constant supplied by this package, not by the caller.
-	out, err := exec.Command("git", "config", "--get", key).Output() //nolint:gosec
+	out, err := exec.CommandContext(context.Background(), "git", "config", "--get", key).Output() //nolint:gosec // G204: constant key
 	if err != nil {
 		return ""
 	}

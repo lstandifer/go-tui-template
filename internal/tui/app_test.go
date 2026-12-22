@@ -7,7 +7,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	zone "github.com/lrstanley/bubblezone/v2"
 
-	"github.com/lesliestandifer/go-template/internal/config"
+	"github.com/lstandifer/go-tui-template/internal/buildinfo"
+	"github.com/lstandifer/go-tui-template/internal/config"
 )
 
 func TestMain(m *testing.M) {
@@ -22,7 +23,7 @@ func testModel() Model {
 	return New(&config.Config{
 		LogLevel: "info",
 		UI:       config.UI{Theme: "dark", Mouse: true},
-	}, "")
+	}, "", buildinfo.Info{Version: "v0.0.0-test"})
 }
 
 func TestViewRendersWithoutWindowSize(t *testing.T) {
@@ -45,7 +46,7 @@ func TestMouseDisabledByConfig(t *testing.T) {
 	m := New(&config.Config{
 		LogLevel: "info",
 		UI:       config.UI{Theme: "dark", Mouse: false},
-	}, "")
+	}, "", buildinfo.Info{Version: "v0.0.0-test"})
 
 	if got := m.View().MouseMode; got != tea.MouseModeNone {
 		t.Errorf("MouseMode = %v, want MouseModeNone", got)

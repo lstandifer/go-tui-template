@@ -7,7 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/lesliestandifer/go-template/internal/tui/theme"
+	"github.com/lstandifer/go-tui-template/internal/tui/theme"
 )
 
 // TestChartsDrawInThemeColours pins the theme-to-widget wiring. The styles are

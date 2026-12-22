@@ -15,6 +15,8 @@ linters:
     - nilerr         # returning nil when err is non-nil
     - rowserrcheck   # sql.Rows.Err must be checked
     - contextcheck   # context is passed through correctly
+    - noctx          # HTTP requests carry a context
+    - exhaustive     # switches on enums (tabs, themes) cover every value
 
     # Clarity
     - revive         # broad style/correctness linter, replaces golint
@@ -22,9 +24,13 @@ linters:
     - unconvert      # unnecessary type conversions
     - wastedassign
     - godot          # comments end in a period
+    - usestdlibvars  # http.MethodGet over "GET", and the like
 
-    # Security
+    # Security and policy
     - gosec
+    - depguard       # banned packages: weak or classical-only crypto
+    - forbidigo      # banned calls: panics, exits and printing outside main/cmd
+    - nolintlint     # every //nolint names its linter and says why
 
   exclusions:
     rules:
@@ -33,6 +39,11 @@ linters:
         linters:
           - gosec
           - godot
+          - forbidigo
+      # A binary's main.go and the cobra commands may exit and write output.
+      - path: (^|/)(main\.go$|cmd/)
+        linters:
+          - forbidigo
 
   settings:
     revive:
@@ -48,16 +59,50 @@ linters:
         # File permissions are handled explicitly where it matters.
         - G306
 
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+    forbidigo:
+      forbid:
+        - pattern: ^panic$
+          msg: return an error (panic only for impossible states, with a comment)
+        - pattern: ^(log\.(Fatal|Panic).*|os\.Exit)$
+          msg: only a binary's main.go and cmd/ may exit
+        - pattern: ^fmt\.Print.*$
+          msg: write to the cobra command's OutOrStdout(), or render it in the TUI
+
+    depguard:
+      rules:
+        crypto:
+          deny:
+            - pkg: crypto/md5
+              desc: broken hash
+            - pkg: crypto/sha1
+              desc: broken hash
+            - pkg: crypto/des
+              desc: broken cipher
+            - pkg: crypto/rc4
+              desc: broken cipher
+            - pkg: crypto/dsa
+              desc: not quantum-safe
+            - pkg: crypto/rsa
+              desc: not quantum-safe; use ML-DSA / ML-KEM hybrids
+            - pkg: golang.org/x/crypto/md4
+              desc: broken hash
+            - pkg: math/rand$
+              desc: use crypto/rand for anything secret, math/rand/v2 otherwise
+
 formatters:
   enable:
-    - gofmt
+    - gofumpt        # stricter gofmt
     - goimports
 
   settings:
     goimports:
       # Group this module's imports separately from third-party ones.
       local-prefixes:
-        - github.com/lesliestandifer/go-template
+        - github.com/lstandifer/go-tui-template
 
 issues:
   # Show every issue rather than the default 3-per-linter sample.
