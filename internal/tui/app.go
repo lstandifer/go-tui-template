@@ -20,9 +20,9 @@ import (
 	"charm.land/lipgloss/v2"
 	zone "github.com/lrstanley/bubblezone/v2"
 
-	"github.com/lesliestandifer/go-template/internal/buildinfo"
-	"github.com/lesliestandifer/go-template/internal/config"
-	"github.com/lesliestandifer/go-template/internal/tui/theme"
+	"github.com/lstandifer/go-tui-template/internal/buildinfo"
+	"github.com/lstandifer/go-tui-template/internal/config"
+	"github.com/lstandifer/go-tui-template/internal/tui/theme"
 )
 
 type tab int
@@ -49,6 +49,7 @@ func (t tab) String() string { return tabNames[t] }
 type Model struct {
 	cfg        *config.Config
 	configFile string
+	build      buildinfo.Info
 	theme      theme.Theme
 	keys       KeyMap
 
@@ -64,7 +65,7 @@ type Model struct {
 
 // New builds the root model. configFile is the path the configuration was read
 // from, or "" when running on defaults alone.
-func New(cfg *config.Config, configFile string) Model {
+func New(cfg *config.Config, configFile string, build buildinfo.Info) Model {
 	th := theme.New(cfg.UI.Theme)
 
 	in := textinput.New()
@@ -75,6 +76,7 @@ func New(cfg *config.Config, configFile string) Model {
 	return Model{
 		cfg:        cfg,
 		configFile: configFile,
+		build:      build,
 		theme:      th,
 		keys:       DefaultKeyMap(),
 		help:       help.New(),
@@ -248,7 +250,7 @@ func (m Model) renderContent() string {
 			fmt.Sprintf("Precedence: flags > env (%s_*) > file > defaults.", config.EnvPrefix)))
 
 	case tabAbout:
-		b.WriteString(buildinfo.String())
+		b.WriteString(m.build.String())
 	}
 
 	return m.theme.Panel.Width(m.panelWidth()).Render(b.String())

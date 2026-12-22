@@ -60,4 +60,30 @@ jobs:
 
       - uses: golangci/golangci-lint-action@v9
         with:
-          version: latest
+          # Pinned so a new linter release cannot fail an unchanged tree.
+          # Bump it deliberately, together with any fixes it asks for.
+          version: v2.16.0
+
+  security:
+    name: Vulnerabilities and licenses
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # govulncheck is pinned by the tool directive in go.mod. It fails only on
+      # vulnerabilities the code can actually reach.
+      - name: govulncheck
+        run: go tool govulncheck ./...
+
+      # The template's own packages are skipped: it ships without a license on
+      # purpose, so each project can choose one.
+      - name: Dependency licenses
+        run: >-
+          go run github.com/google/go-licenses/v2@v2.0.1 check ./...
+          --ignore github.com/lstandifer/go-tui-template
+          --allowed_licenses=MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,MPL-2.0

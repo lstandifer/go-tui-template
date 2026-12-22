@@ -6,22 +6,19 @@
 # The main package lives at the module root (cobra-cli layout); commands live
 # in ./cmd as package cmd.
 PKG     := .
-MODULE  := $(shell go list -m)
 # Binary name: the module's last path element, ignoring a /vN major-version
 # suffix. Derived rather than hard-coded so a rename only touches go.mod and
 # buildinfo.AppName — keep those two in agreement.
 BINARY  := $(shell go list -m | sed -E 's#(/v[0-9]+)?$$##; s#.*/##')
 BIN_DIR := bin
 
-# Version metadata, injected into internal/buildinfo at link time.
+# The version is the git tag the build is made from, stamped into main.version
+# at link time: v1.2.3 on a tag, v1.2.3-4-gabc1234(-dirty) after one. A release
+# build must run from a tagged checkout with its tags fetched. The commit and
+# build time need no flags: Go embeds the VCS state itself.
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-COMMIT  ?= $(shell git rev-parse HEAD 2>/dev/null || echo none)
-DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
-LDFLAGS := -s -w \
-	-X $(MODULE)/internal/buildinfo.Version=$(VERSION) \
-	-X $(MODULE)/internal/buildinfo.Commit=$(COMMIT) \
-	-X $(MODULE)/internal/buildinfo.Date=$(DATE)
+LDFLAGS := -s -w -X main.version=$(VERSION)
 
 # Add .exe on Windows so `make build` produces a runnable file there too.
 ifeq ($(OS),Windows_NT)

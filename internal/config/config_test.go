@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/lesliestandifer/go-template/internal/buildinfo"
-	"github.com/lesliestandifer/go-template/internal/config"
+	"github.com/lstandifer/go-tui-template/internal/buildinfo"
+	"github.com/lstandifer/go-tui-template/internal/config"
 )
 
 func TestLoadDefaults(t *testing.T) {

@@ -15,7 +15,7 @@ import (
 	"github.com/NimbleMarkets/ntcharts/v2/barchart"
 	"github.com/NimbleMarkets/ntcharts/v2/sparkline"
 
-	"github.com/lesliestandifer/go-template/internal/tui/theme"
+	"github.com/lstandifer/go-tui-template/internal/tui/theme"
 )
 
 const (

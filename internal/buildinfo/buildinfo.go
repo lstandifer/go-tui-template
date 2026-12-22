@@ -1,9 +1,13 @@
-// Package buildinfo exposes the binary's identity: its name and its version
-// metadata.
+// Package buildinfo exposes the binary's identity: its name, and a summary of
+// the build it came from.
 //
-// Version values are injected at link time via -ldflags (see the Makefile).
-// When the binary is built without them — `go run`, `go install`, `go test` —
-// the fallbacks are backfilled from the Go module's embedded VCS stamps.
+// The version itself is not stored here. It is the git tag the binary was
+// built from, stamped into package main at link time:
+//
+//	go build -ldflags "-X main.version=$(git describe --tags --always --dirty)" .
+//
+// main passes it down to Read. The commit and build time need no ldflags: Go
+// embeds the VCS state into every binary built from a git checkout.
 package buildinfo
 
 import (
@@ -17,54 +21,58 @@ import (
 // environment-variable prefix, so renaming the application is a change to this
 // one constant. Keep it equal to the last element of the module path — the
 // Makefile derives the binary name from there, and tools/rename assumes it.
-const AppName = "go-template"
+const AppName = "go-tui-template"
 
-// Version, Commit, and Date are injected at link time, e.g.
-// -ldflags "-X github.com/lesliestandifer/go-template/internal/buildinfo.Version=1.2.3".
-var (
-	Version = "dev"
-	Commit  = "none"
-	Date    = "unknown"
-)
+// Info describes one build of the binary.
+type Info struct {
+	Version string // the git tag, e.g. v1.2.3; "dev" for an unstamped build
+	Commit  string // the VCS revision, or "none"
+	Date    string // the commit time (RFC 3339), or "unknown"
+}
 
-func init() {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return
+// Read returns the build summary for version, the value stamped into
+// main.version. An unstamped build ("dev" or empty) falls back to the module
+// version Go records for `go install module@vX.Y.Z`, which is the tag.
+func Read(version string) Info {
+	info := Info{Version: version, Commit: "none", Date: "unknown"}
+	if info.Version == "" {
+		info.Version = "dev"
 	}
 
-	// Go stamps the VCS state into the build info for binaries built from a
-	// clean checkout, which covers `go install` where ldflags aren't set.
-	for _, s := range info.Settings {
+	bi, ok := debug.ReadBuildInfo()
+	if !ok {
+		return info
+	}
+
+	for _, s := range bi.Settings {
 		switch s.Key {
 		case "vcs.revision":
-			if Commit == "none" && s.Value != "" {
-				Commit = s.Value
+			if s.Value != "" {
+				info.Commit = s.Value
 			}
 		case "vcs.time":
-			if Date == "unknown" && s.Value != "" {
-				Date = s.Value
+			if s.Value != "" {
+				info.Date = s.Value
 			}
 		}
 	}
 
-	if Version == "dev" && info.Main.Version != "" && info.Main.Version != "(devel)" {
-		Version = info.Main.Version
+	if info.Version == "dev" && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		info.Version = bi.Main.Version
 	}
+
+	return info
 }
 
-// Short returns just the version string.
-func Short() string { return Version }
-
 // String returns a multi-line human-readable build summary.
-func String() string {
-	commit := Commit
+func (i Info) String() string {
+	commit := i.Commit
 	if len(commit) > 12 {
 		commit = commit[:12]
 	}
 
 	return fmt.Sprintf(
 		"version:  %s\ncommit:   %s\nbuilt:    %s\ngo:       %s\nplatform: %s/%s",
-		Version, commit, Date, runtime.Version(), runtime.GOOS, runtime.GOARCH,
+		i.Version, commit, i.Date, runtime.Version(), runtime.GOOS, runtime.GOARCH,
 	)
 }

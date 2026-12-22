@@ -31,11 +31,11 @@ func TestPlanRewritesEveryFlavourOfTheName(t *testing.T) {
 	p := testPlan(t, "github.com/you/my-app", "")
 
 	in := strings.Join([]string{
-		`module github.com/lesliestandifer/go-template`,
-		`import "github.com/lesliestandifer/go-template/internal/config"`,
-		`const AppName = "go-template"`,
-		`GO_TEMPLATE_UI_THEME=dark`,
-		`$HOME/.config/go-template/config.yaml`,
+		`module github.com/lstandifer/go-tui-template`,
+		`import "github.com/lstandifer/go-tui-template/internal/config"`,
+		`const AppName = "go-tui-template"`,
+		`GO_TUI_TEMPLATE_UI_THEME=dark`,
+		`$HOME/.config/go-tui-template/config.yaml`,
 	}, "\n")
 
 	want := strings.Join([]string{
@@ -56,10 +56,10 @@ func TestPlanRewritesEveryFlavourOfTheName(t *testing.T) {
 func TestPlanDoesNotRewriteInsideTheNewModulePath(t *testing.T) {
 	t.Parallel()
 
-	p := testPlan(t, "github.com/you/go-template-fork", "forked")
+	p := testPlan(t, "github.com/you/go-tui-template-fork", "forked")
 
-	const in = `import "github.com/lesliestandifer/go-template/internal/config"`
-	const want = `import "github.com/you/go-template-fork/internal/config"`
+	const in = `import "github.com/lstandifer/go-tui-template/internal/config"`
+	const want = `import "github.com/you/go-tui-template-fork/internal/config"`
 
 	if got := p.apply(in); got != want {
 		t.Errorf("apply() = %q, want %q", got, want)
@@ -72,7 +72,7 @@ func TestPlanReplacesCopyrightLine(t *testing.T) {
 	p := testPlan(t, "github.com/you/my-app", "")
 	p.copyright = "Copyright © 2030 Ada Lovelace ada@example.com"
 
-	const in = "/*\nCopyright © 2026 Leslie Standifer lesliestandifer@msn.com\nbuilt by go\n*/"
+	const in = "/*\nCopyright © 2026 Leslie Standifer\nbuilt by go\n*/"
 
 	got := p.apply(in)
 	if strings.Contains(got, "Leslie Standifer") {
@@ -86,7 +86,7 @@ func TestPlanReplacesCopyrightLine(t *testing.T) {
 func TestPlanRejectsBadInput(t *testing.T) {
 	t.Parallel()
 
-	const old = "github.com/lesliestandifer/go-template"
+	const old = "github.com/lstandifer/go-tui-template"
 
 	for name, module := range map[string]string{
 		"empty":     "",
@@ -119,10 +119,10 @@ func TestWalkSkipsBinaryAndIgnoredDirectories(t *testing.T) {
 	t.Parallel()
 
 	root := t.TempDir()
-	write(t, root, "go.mod", "module github.com/lesliestandifer/go-template\n")
-	write(t, root, "main.go", `import "github.com/lesliestandifer/go-template/cmd"`)
-	write(t, root, ".git/config", "url = github.com/lesliestandifer/go-template")
-	write(t, root, "bin/go-template.exe", "go-template\x00binary")
+	write(t, root, "go.mod", "module github.com/lstandifer/go-tui-template\n")
+	write(t, root, "main.go", `import "github.com/lstandifer/go-tui-template/cmd"`)
+	write(t, root, ".git/config", "url = github.com/lstandifer/go-tui-template")
+	write(t, root, "bin/go-tui-template.exe", "go-tui-template\x00binary")
 
 	p := testPlan(t, "github.com/you/my-app", "")
 
@@ -134,11 +134,35 @@ func TestWalkSkipsBinaryAndIgnoredDirectories(t *testing.T) {
 	if len(changed) != 2 {
 		t.Errorf("changed = %v, want go.mod and main.go only", changed)
 	}
-	if got := read(t, root, ".git/config"); !strings.Contains(got, "go-template") {
+	if got := read(t, root, ".git/config"); !strings.Contains(got, "go-tui-template") {
 		t.Error(".git was rewritten; it must be skipped")
 	}
-	if got := read(t, root, "bin/go-template.exe"); !strings.Contains(got, "go-template") {
+	if got := read(t, root, "bin/go-tui-template.exe"); !strings.Contains(got, "go-tui-template") {
 		t.Error("binary file was rewritten; it must be skipped")
+	}
+}
+
+func TestWalkStripsBootstrapFromReadmeAndAgents(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	const doc = "# go-tui-template\n\n<!-- template-bootstrap:start -->\nrun the tool\n<!-- template-bootstrap:end -->\n\n## Usage\n"
+	write(t, root, "README.md", doc)
+	write(t, root, "AGENTS.md", doc)
+	write(t, root, "docs/other.md", doc)
+
+	p := testPlan(t, "github.com/you/my-app", "")
+	if _, err := p.walk(root, false); err != nil {
+		t.Fatalf("walk: %v", err)
+	}
+
+	for _, f := range []string{"README.md", "AGENTS.md"} {
+		if got := read(t, root, f); strings.Contains(got, "run the tool") || !strings.Contains(got, "# my-app") {
+			t.Errorf("%s = %q, want the bootstrap section gone and the name rewritten", f, got)
+		}
+	}
+	if got := read(t, root, "docs/other.md"); !strings.Contains(got, "run the tool") {
+		t.Error("docs/other.md lost its section; only README.md and AGENTS.md are bootstrap docs")
 	}
 }
 
@@ -146,7 +170,7 @@ func TestWalkDryRunWritesNothing(t *testing.T) {
 	t.Parallel()
 
 	root := t.TempDir()
-	const original = "module github.com/lesliestandifer/go-template\n"
+	const original = "module github.com/lstandifer/go-tui-template\n"
 	write(t, root, "go.mod", original)
 
 	p := testPlan(t, "github.com/you/my-app", "")
@@ -182,7 +206,7 @@ func TestRemoveSelfDropsAnEmptyToolsDirectory(t *testing.T) {
 func testPlan(t *testing.T, module, appName string) plan {
 	t.Helper()
 
-	p, err := newPlan("github.com/lesliestandifer/go-template", module, appName, "nobody", "")
+	p, err := newPlan("github.com/lstandifer/go-tui-template", module, appName, "nobody", "")
 	if err != nil {
 		t.Fatalf("newPlan: %v", err)
 	}

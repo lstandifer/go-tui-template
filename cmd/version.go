@@ -1,5 +1,5 @@
 /*
-Copyright © 2026 Leslie Standifer lesliestandifer@msn.com
+Copyright © 2026 Leslie Standifer
 built by go
 */
 package cmd
@@ -8,8 +8,6 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-
-	"github.com/lesliestandifer/go-template/internal/buildinfo"
 )
 
 // versionCmd represents the version command.
@@ -22,7 +20,7 @@ var versionCmd = &cobra.Command{
 	Args:  cobra.NoArgs,
 
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		_, err := fmt.Fprintln(cmd.OutOrStdout(), buildinfo.String())
+		_, err := fmt.Fprintln(cmd.OutOrStdout(), build.String())
 		return err
 	},
 }
